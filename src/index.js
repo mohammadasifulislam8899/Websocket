@@ -1,14 +1,37 @@
 import express from 'express'
 import 'dotenv/config'
+import http from 'http'
+import { matchRouter } from './routes/matches.js'
+import { commentaryRouter } from './routes/commentary.js'
+import { attachWebSocketServer } from './ws/server.js'
+import { securityMiddleWare } from './arcjet.js'
+
+const PORT = Number(process.env.PORT) || 8000
+const HOST = process.env.HOST || '0.0.0.0'
 
 const app = express()
+const server = http.createServer(app)
+
 app.use(express.json())
 
 app.get('/', (req, res) => {
-    return res.status(200).json({ "Status": "I'm Okay baby" })
+    res.json({ status: "I'm Okay baby" })
 })
 
-const PORT = Number(process.env.PORT) || 8000
-app.listen(PORT, () => {
-    console.log(`Server is running at http://localhost:${PORT}`);
+// Arcjet HTTP middleware
+app.use(securityMiddleWare())
+
+app.use('/matches', matchRouter)
+app.use('/matches', commentaryRouter)
+
+// WebSocket
+const { broadcastMatchCreated, broadcastCommentary } = attachWebSocketServer(server)
+app.locals.broadcastMatchCreated = broadcastMatchCreated
+app.locals.broadcastCommentary = broadcastCommentary
+
+server.listen(PORT, HOST, () => {
+    const baseUrl = `http://localhost:${PORT}`
+
+    console.log(`Server running at ${baseUrl}`)
+    console.log(`WS running at ws://localhost:${PORT}/ws`)
 })
